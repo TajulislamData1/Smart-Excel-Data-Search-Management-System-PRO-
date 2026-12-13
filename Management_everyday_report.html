@@ -1,0 +1,1835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Smart Excel Data Search &amp; Management – Everyday Report</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <!-- External libraries for Excel (.xlsx/.xls), Doughnut & Bar Charts, and PDF + AutoTable generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    :root {
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      --bg: #eef1f5;
+      --pn: #ffffff;
+      --tx: #17202e;
+      --mu: #5b6678;
+      --bd: #d3d9e2;
+      --ac: #0f4c5c;
+      --ac2: #c47f17;
+      --ok: #1f7a4d;
+      --wa: #b45309;
+      --er: #b42318;
+      --in: #1d4ed8;
+      --bn: #0f2a3f;
+      --sv: #0d9488;
+      --rf: #6d28d9;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0e141c;
+        --pn: #18212d;
+        --tx: #e8edf4;
+        --mu: #9aa7ba;
+        --bd: #2b3747;
+        --ac: #4cc3d9;
+        --ac2: #f0b24a;
+        --ok: #4cd08a;
+        --wa: #f0a04a;
+        --er: #ff7b72;
+        --in: #7aa2ff;
+        --bn: #0a3a4a;
+        --sv: #14b8a6;
+        --rf: #8b5cf6;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0e141c;
+      --pn: #18212d;
+      --tx: #e8edf4;
+      --mu: #9aa7ba;
+      --bd: #2b3747;
+      --ac: #4cc3d9;
+      --ac2: #f0b24a;
+      --ok: #4cd08a;
+      --wa: #f0a04a;
+      --er: #ff7b72;
+      --in: #7aa2ff;
+      --bn: #0a3a4a;
+      --sv: #14b8a6;
+      --rf: #8b5cf6;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-padding-top: env(safe-area-inset-top, 0px);
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--tx);
+      font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    h1, h2, h3 {
+      font-family: Georgia, "Times New Roman", serif;
+      margin: 0;
+    }
+
+    .wrap {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-size: 22px;
+    }
+
+    .sub {
+      color: var(--mu);
+      font-size: 12px;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button, select, input {
+      font: inherit;
+      color: var(--tx);
+    }
+
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 13px;
+      cursor: pointer;
+      font-weight: 600;
+      color: #fff;
+      background: var(--ac);
+      transition: transform 0.08s ease, opacity 0.15s ease, filter 0.15s ease;
+    }
+
+    button:hover {
+      filter: brightness(1.07);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid var(--ac2);
+      outline-offset: 1px;
+    }
+
+    .b-add { background: var(--ok); }
+    .b-rep { background: var(--ac2); color: #1a1200; }
+    .b-up  { background: var(--in); }
+    .b-del { background: var(--er); }
+    .b-ex  { background: var(--ac); }
+    .b-sv  { background: var(--sv); color: #fff; }
+    .b-rf  { background: var(--rf); color: #fff; }
+    .b-gh  { background: transparent; color: var(--tx); border: 1px solid var(--bd); }
+    .b-sm  { padding: 4px 9px; font-size: 12px; }
+
+    .autosave-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(31, 122, 77, 0.14);
+      color: var(--ok);
+      border: 1px solid rgba(31, 122, 77, 0.35);
+    }
+
+    .autosave-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+      display: inline-block;
+    }
+
+    .pn {
+      background: var(--pn);
+      border: 1px solid var(--bd);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+
+    input, select {
+      background: var(--pn);
+      border: 1px solid var(--bd);
+      border-radius: 8px;
+      padding: 8px;
+    }
+
+    .search {
+      flex: 1;
+      min-width: 220px;
+      border: 2px solid var(--ac2);
+      font-size: 15px;
+      padding: 9px 12px;
+    }
+
+    .pill {
+      background: var(--pn);
+      color: var(--tx);
+      border: 1px solid var(--bd);
+      padding: 5px 12px;
+      border-radius: 99px;
+    }
+
+    .pill.on {
+      background: var(--ac);
+      color: #fff;
+      border-color: var(--ac);
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .k {
+      background: var(--pn);
+      border: 1px solid var(--bd);
+      border-left: 5px solid var(--c, var(--ac));
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .k b {
+      display: block;
+      font-size: 26px;
+      font-family: Georgia, serif;
+    }
+
+    .k span {
+      color: var(--mu);
+      font-size: 12px;
+    }
+
+    .tw {
+      overflow-x: auto;
+      border: 1px solid var(--bd);
+      border-radius: 10px;
+      background: var(--pn);
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 13px;
+    }
+
+    th, td {
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--bd);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--bn);
+      color: #fff;
+      cursor: pointer;
+      white-space: nowrap;
+      z-index: 2;
+    }
+
+    .tag {
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      display: inline-block;
+    }
+
+    .t-ok { background: var(--ok); }
+    .t-pe { background: var(--wa); }
+
+    mark {
+      background: var(--ac2);
+      color: #1a1200;
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+
+    .map {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 8px;
+    }
+
+    .map label {
+      font-size: 12px;
+      color: var(--mu);
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    .map select {
+      width: 100%;
+    }
+
+    .opt-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+      margin: 12px 0;
+    }
+
+    .opt-card {
+      border: 1px solid var(--bd);
+      border-radius: 10px;
+      padding: 12px;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .opt-card h4 {
+      margin: 0;
+      font-size: 14px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+    }
+
+    .opt-card p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--mu);
+    }
+
+    dialog {
+      border: 1px solid var(--bd);
+      border-radius: 12px;
+      background: var(--pn);
+      color: var(--tx);
+      padding: 16px;
+      max-width: min(96vw, 980px);
+      width: 100%;
+    }
+
+    dialog::backdrop {
+      background: #0008;
+    }
+
+    .fg {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 8px;
+      margin: 10px 0;
+    }
+
+    .fg label {
+      font-size: 12px;
+      color: var(--mu);
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    .fg input {
+      width: 100%;
+    }
+
+    .ban {
+      background: var(--bn);
+      color: #fff;
+      padding: 16px 18px;
+      border-radius: 10px;
+      border-bottom: 5px solid var(--ac2);
+    }
+
+    .ban h2 {
+      font-size: 22px;
+      color: #fff;
+    }
+
+    .ban div {
+      opacity: 0.88;
+      font-size: 12px;
+      margin-top: 4px;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      background: var(--tx);
+      color: var(--bg);
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      z-index: 999;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    .cmp td:first-child {
+      font-weight: 600;
+    }
+
+    .cv {
+      max-height: 220px;
+    }
+
+    details.guide summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--ac);
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+      font-size: 12.5px;
+    }
+
+    .guide-box {
+      border: 1px solid var(--bd);
+      border-radius: 8px;
+      padding: 10px;
+      background: var(--bg);
+    }
+
+    .saved-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--bd);
+      border-radius: 8px;
+      margin-top: 6px;
+      background: var(--bg);
+    }
+
+    @media print {
+      body {
+        background: #fff;
+        color: #000;
+      }
+      body > .wrap, .noprint {
+        display: none !important;
+      }
+      dialog {
+        position: static;
+        border: 0;
+        max-width: none;
+        padding: 0;
+        color: #000;
+        background: #fff;
+      }
+      dialog:not(#rep) {
+        display: none;
+      }
+      th {
+        background: #0f2a3f !important;
+        color: #fff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .ban {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Application Title & Auto-Save / Theme Controls -->
+    <header>
+      <div>
+        <h1>Smart Excel Data Search &amp; Management</h1>
+        <div class="sub">Everyday file register · works with any workbook · automatically saved in this browser</div>
+      </div>
+      <div class="row">
+        <span class="autosave-badge" id="asBadge" title="All edits, sheet updates, and settings save automatically to browser storage">
+          <span class="autosave-dot"></span>
+          <span id="asText">Auto-saved</span>
+        </span>
+        <button class="b-gh" id="theme" type="button">Dark / White mode</button>
+      </div>
+    </header>
+
+    <!-- Primary Toolbar -->
+    <div class="pn row">
+      <button class="b-up" type="button" onclick="$('#fi').click()">Upload Excel / CSV</button>
+      <input type="file" id="fi" accept=".xlsx,.xls,.csv" hidden />
+      <button class="b-add" id="add" type="button">Add record</button>
+      <button class="b-sv" id="svSheetBtn" type="button" title="Save changes now or add/update sheet data in a popup">Save / Update Sheet</button>
+      <button class="b-rf" id="rfTopBtn" type="button" title="Refresh and immediately apply edits, filters, search, and summaries">Refresh / Apply</button>
+      <button class="b-rep" id="gen" type="button">Generate report</button>
+      <button class="b-ex" id="xl" type="button">Export Excel</button>
+      <button class="b-ex" id="csv" type="button">Export CSV</button>
+      <button class="b-ex" id="pdf" type="button">Download PDF</button>
+      <button class="b-gh" id="bk" type="button" title="Downloads all data and settings as one JSON backup file">Backup JSON</button>
+      <button class="b-gh" id="rs" type="button" title="Loads a backup JSON file and replaces current data">Restore JSON</button>
+      <input type="file" id="ri" accept=".json" hidden />
+      <button class="b-del" id="clr" type="button">Clear all data</button>
+    </div>
+
+    <!-- Column Mapping Setup -->
+    <div class="pn">
+      <div class="row" style="justify-content:space-between">
+        <b>Column setup</b>
+        <span class="sub">Match your headers once, so any workbook layout works. Auto-detected on upload.</span>
+      </div>
+      <div class="map" id="map"></div>
+      <div class="row" style="margin-top:8px">
+        <label>
+          <input type="checkbox" id="rv" />
+          Count a row as returned if “Received” has text (even without a return date)
+        </label>
+      </div>
+    </div>
+
+    <!-- Clean Summary KPIs (Issued, Returned, Pending only) -->
+    <div class="kpis" id="kpis"></div>
+
+    <!-- Status Chart & Multi-Sheet Selector Pills -->
+    <div class="pn">
+      <div class="row">
+        <div style="flex:1;min-width:240px">
+          <canvas id="ch" class="cv"></canvas>
+        </div>
+        <div id="sheets" class="row" style="flex:1"></div>
+      </div>
+    </div>
+
+    <!-- Search, Refresh/Apply & Status Filter Pills -->
+    <div class="pn row">
+      <input class="search" id="q" placeholder="Search any column… (name, file number, serial, reason)" />
+      <button class="b-rf" id="rfSearchBtn" type="button" title="Apply search and filter changes now">Refresh / Apply</button>
+      <label><input type="checkbox" id="ex" /> Exact match</label>
+      <span id="chips" class="row"></span>
+      <select id="ps" title="Rows per page">
+        <option>25</option>
+        <option>50</option>
+        <option>100</option>
+        <option>500</option>
+      </select>
+    </div>
+
+    <!-- Main Register Table -->
+    <div class="tw"><table id="tb"></table></div>
+
+    <!-- Pagination Footer -->
+    <div class="row" style="justify-content:space-between;margin-top:8px">
+      <span id="info" class="sub"></span>
+      <span class="row">
+        <button class="b-gh b-sm" id="pv" type="button">Previous</button>
+        <span id="pg"></span>
+        <button class="b-gh b-sm" id="nx" type="button">Next</button>
+      </span>
+    </div>
+
+    <!-- Built-in Quick Guide (English & Urdu) -->
+    <div class="pn" style="margin-top:12px">
+      <details class="guide" open>
+        <summary>How to Use This App on Your Laptop (Quick Guide / رہنمائی)</summary>
+        <div class="guide-grid">
+          <div class="guide-box">
+            <b>1. Auto-Save &amp; Save / Update Sheet</b><br />
+            Every change saves automatically in your browser. Click <b>Save / Update Sheet</b> to save now, add rows to an existing sheet, create a new sheet, or upload/append Excel/CSV data.<br />
+            <span class="sub">ہر تبدیلی خود بخود محفوظ ہوتی ہے۔ نئی شیٹ یا ڈیٹا شامل کرنے کے لیے Save / Update Sheet دبائیں۔</span>
+          </div>
+          <div class="guide-box">
+            <b>2. Refresh / Apply Button</b><br />
+            After editing rows or changing search/filters, click <b>Refresh / Apply</b> (or press Enter) to immediately apply your changes across KPIs, the chart, and the table.<br />
+            <span class="sub">ایڈیٹ یا فلٹر تبدیل کرنے کے بعد Refresh / Apply دبا کر فوری نتیجہ دیکھیں۔</span>
+          </div>
+          <div class="guide-box">
+            <b>3. Selected Date vs. All Files Report</b><br />
+            Click <b>Generate report</b>, choose <b>Selected date report</b> (defaults to today) for strictly that date's files, or <b>All files report</b> for all records—then export PDF, Excel, print, or save.<br />
+            <span class="sub">منتخب تاریخ یا تمام فائلوں کی رپورٹ بنائیں اور PDF یا Excel میں محفوظ کریں۔</span>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- Custom Confirmation Dialog -->
+  <dialog id="cfm">
+    <h3 id="cfmt">Confirm action</h3>
+    <p id="cfmm" class="sub" style="margin:8px 0 14px;font-size:13px"></p>
+    <div class="row">
+      <button class="b-del" id="cfmy" type="button">Confirm</button>
+      <button class="b-gh" type="button" onclick="$('#cfm').close()">Cancel</button>
+    </div>
+  </dialog>
+
+  <!-- Save / Update Sheet Data Popup -->
+  <dialog id="svDlg">
+    <div class="row" style="justify-content:space-between">
+      <h3>Save &amp; Update Sheet Data</h3>
+      <span class="autosave-badge">
+        <span class="autosave-dot"></span>
+        <span id="dlgAsText">Auto-Save Active</span>
+      </span>
+    </div>
+    <p class="sub" style="margin-top:4px">
+      All changes are automatically saved in this browser. Choose an option below to save immediately, add rows to a sheet, create a new sheet, or update data from Excel/CSV:
+    </p>
+    <div class="opt-grid">
+      <div class="opt-card">
+        <div>
+          <h4>1. Save All Changes Now</h4>
+          <p>Immediately save all current records, column mappings, and settings.</p>
+        </div>
+        <button class="b-sv" id="optSaveNow" type="button">Save All Changes Now</button>
+      </div>
+      <div class="opt-card">
+        <div>
+          <h4>2. Add Rows to Existing Sheet</h4>
+          <p>Select a worksheet and insert a new record into it.</p>
+          <select id="targetSheetSel" style="width:100%;margin-top:6px"></select>
+        </div>
+        <button class="b-add" id="optAddExisting" type="button">Add Row to Selected Sheet</button>
+      </div>
+      <div class="opt-card">
+        <div>
+          <h4>3. Create New Sheet &amp; Add Data</h4>
+          <p>Create a new sheet tab and add its first record.</p>
+          <input id="newSheetInp" placeholder="e.g. Daily_Log_2" style="width:100%;margin-top:6px" />
+        </div>
+        <button class="b-up" id="optCreateSheet" type="button">Create Sheet &amp; Add Row</button>
+      </div>
+      <div class="opt-card">
+        <div>
+          <h4>4. Update / Append via Excel or CSV</h4>
+          <p>Upload another Excel (.xlsx, .xls) or CSV file to append or replace records.</p>
+        </div>
+        <button class="b-rep" id="optUploadAppend" type="button">Upload Excel / CSV File</button>
+      </div>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:8px">
+      <button class="b-gh" type="button" onclick="$('#svDlg').close()">Close</button>
+    </div>
+  </dialog>
+
+  <!-- Add / Edit Record Dialog -->
+  <dialog id="ed">
+    <h3 id="edt">Record</h3>
+    <div class="fg" id="edf"></div>
+    <div class="row">
+      <button class="b-add" id="sv" type="button">Save</button>
+      <button class="b-gh" type="button" onclick="$('#ed').close()">Cancel</button>
+    </div>
+  </dialog>
+
+  <!-- Duplicate Import Dialog -->
+  <dialog id="dup">
+    <h3>Possible duplicates found</h3>
+    <p id="dupm" style="margin:8px 0 12px"></p>
+    <div class="row">
+      <button class="b-add" id="dap" type="button">Append new records only</button>
+      <button class="b-rep" id="dre" type="button">Replace existing records</button>
+      <button class="b-gh" type="button" onclick="$('#dup').close()">Cancel</button>
+    </div>
+  </dialog>
+
+  <!-- Report Mode & Date Picker Dialog -->
+  <dialog id="pk">
+    <h3>Generate report</h3>
+    <div class="row" style="margin:10px 0">
+      <button class="pill on" id="m1" type="button">Selected date report</button>
+      <button class="pill" id="m2" type="button">All files report</button>
+    </div>
+    <div class="row">
+      <label>Date <input type="date" id="rd" /></label>
+    </div>
+    <p class="sub" style="margin-top:8px">
+      Selected date report shows strictly that date’s files (issued on date, returned on date, and pending on/as of that date). All files report includes every record across selected sheets.
+    </p>
+    <p class="sub">Sheets included are the ones selected in the sheet pills on the main page.</p>
+    <div class="row" style="margin-top:10px">
+      <button class="b-rep" id="go" type="button">Create report</button>
+      <button class="b-gh" type="button" onclick="$('#pk').close()">Close</button>
+    </div>
+  </dialog>
+
+  <!-- Generated Report Viewer Dialog -->
+  <dialog id="rep">
+    <div class="row noprint" style="margin-bottom:10px">
+      <button class="b-ex" id="rp" type="button">Download PDF</button>
+      <button class="b-gh" id="rpr" type="button">Print</button>
+      <button class="b-ex" id="rx" type="button">Export to Excel</button>
+      <button class="b-add" id="rsv" type="button">Save report</button>
+      <button class="b-up" id="rn" type="button">Generate another report</button>
+      <button class="b-gh" id="rcl" type="button">Close</button>
+    </div>
+    <div id="rb"></div>
+    <div class="noprint">
+      <h3 style="margin-top:16px">Saved reports</h3>
+      <div id="sr" class="sub"></div>
+    </div>
+  </dialog>
+
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;"
+    }[c]));
+
+    const FIELDS = [
+      ["sr", "Serial no."],
+      ["msn", "File number"],
+      ["iss", "Issued date"],
+      ["to", "Issued to (person)"],
+      ["ret", "Return date"],
+      ["rcv", "Received"],
+      ["d1", "Details 1"],
+      ["d2", "Details 2"],
+      ["d3", "Details 3"]
+    ];
+
+    const GUESS = {
+      sr: /^sr|serial|s\.?no/i,
+      msn: /msn|file\s*n|file\s*no/i,
+      iss: /issue.*date|issued date/i,
+      to: /issued to|person|name/i,
+      ret: /return/i,
+      rcv: /receiv/i,
+      d1: /remark/i,
+      d2: /^reason$/i,
+      d3: /reason.*time|time/i
+    };
+
+    let S = {
+      rows: [],
+      heads: [],
+      map: {},
+      sheets: [],
+      sel: [],
+      rv: false,
+      theme: "",
+      saved: [],
+      f: "all",
+      q: "",
+      ex: false,
+      sort: null,
+      page: 0,
+      ps: 25,
+      nid: 1
+    };
+
+    let chart = null;
+    let rch = null;
+    let editId = null;
+    let mode = 1;
+    let lastRep = null;
+    let pend = null;
+    let cfmFn = null;
+
+    function askConfirm(title, msg, onYes) {
+      $("#cfmt").textContent = title;
+      $("#cfmm").textContent = msg;
+      cfmFn = onYes;
+      $("#cfm").showModal();
+    }
+
+    $("#cfmy").onclick = () => {
+      $("#cfm").close();
+      if (typeof cfmFn === "function") cfmFn();
+      cfmFn = null;
+    };
+
+    function updateAutoSaveLabel(prefix = "Auto-saved") {
+      const now = new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+      const txt = `${prefix} · ${now}`;
+      if ($("#asText")) $("#asText").textContent = txt;
+      if ($("#dlgAsText")) $("#dlgAsText").textContent = txt;
+    }
+
+    function save(manual = false) {
+      try {
+        const cleanSaved = (S.saved || []).map((rep) => ({
+          title: rep.title,
+          sub: rep.sub,
+          fn: rep.fn,
+          labels: rep.labels,
+          data: rep.data,
+          secs: rep.secs
+        }));
+        localStorage.setItem("sx5", JSON.stringify({
+          ...S,
+          saved: cleanSaved,
+          q: "",
+          page: 0
+        }));
+        updateAutoSaveLabel(manual ? "Saved" : "Auto-saved");
+      } catch (e) {
+        toast("Storage limit warning: could not auto-save");
+      }
+    }
+
+    function load() {
+      try {
+        const j = JSON.parse(localStorage.getItem("sx5") || "null");
+        if (j) {
+          S = { ...S, ...j };
+          delete S.th;
+        }
+      } catch (e) {}
+    }
+
+    function toast(m) {
+      const t = document.createElement("div");
+      t.className = "toast";
+      t.textContent = m;
+      document.body.append(t);
+      setTimeout(() => t.remove(), 2600);
+    }
+
+    function iso(d) {
+      return (
+        d.getFullYear() +
+        "-" +
+        String(d.getMonth() + 1).padStart(2, "0") +
+        "-" +
+        String(d.getDate()).padStart(2, "0")
+      );
+    }
+
+    function pd(v) {
+      if (v == null || v === "") return "";
+      if (v instanceof Date) return iso(new Date(v.getTime() + 432e5));
+      if (typeof v === "number" && v > 20000 && v < 80000) {
+        return iso(new Date(Math.round((v - 25569) * 864e5) + 432e5));
+      }
+      const s = String(v).trim();
+      let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (m) return m[1] + "-" + m[2].padStart(2, "0") + "-" + m[3].padStart(2, "0");
+      m = s.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+      if (m) {
+        let y = +m[3];
+        if (y < 100) y += 2000;
+        return y + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0");
+      }
+      const t = Date.parse(s);
+      return isNaN(t) ? "" : iso(new Date(t + 432e5));
+    }
+
+    const g = (r, k) => (S.map[k] ? r.d[S.map[k]] : "");
+
+    // Strictly evaluates Issued / Returned / Pending status (no Overdue logic)
+    function stat(r, asOf) {
+      const i = pd(g(r, "iss"));
+      const t = pd(g(r, "ret"));
+      const rc = S.rv && String(g(r, "rcv") || "").trim() !== "" && !t;
+      if (asOf && i && i > asOf) return { s: "none", i, t };
+      const returned = t ? (!asOf || t <= asOf) : (!asOf && rc);
+      if (returned) return { s: "returned", i, t };
+      return { s: "pending", i, t };
+    }
+
+    function parseCSV(tx) {
+      const out = [];
+      let r = [];
+      let c = "";
+      let q = false;
+      for (let i = 0; i < tx.length; i++) {
+        const ch = tx[i];
+        if (q) {
+          if (ch === '"') {
+            if (tx[i + 1] === '"') {
+              c += '"';
+              i++;
+            } else {
+              q = false;
+            }
+          } else {
+            c += ch;
+          }
+        } else if (ch === '"') {
+          q = true;
+        } else if (ch === ",") {
+          r.push(c);
+          c = "";
+        } else if (ch === "\n" || ch === "\r") {
+          if (ch === "\r" && tx[i + 1] === "\n") i++;
+          r.push(c);
+          out.push(r);
+          r = [];
+          c = "";
+        } else {
+          c += ch;
+        }
+      }
+      if (c !== "" || r.length) {
+        r.push(c);
+        out.push(r);
+      }
+      return out;
+    }
+
+    function sheetToObjs(aoa) {
+      const hi = aoa.findIndex((r) => r.filter((x) => x !== "" && x != null).length >= 2);
+      if (hi < 0) return { h: [], rows: [] };
+      const seen = {};
+      const h = aoa[hi].map((x, i) => {
+        let n = String(x || "").trim() || ("Column " + (i + 1));
+        if (seen[n]) {
+          seen[n]++;
+          n += " (" + seen[n] + ")";
+        } else {
+          seen[n] = 1;
+        }
+        return n;
+      });
+      const rows = aoa
+        .slice(hi + 1)
+        .filter((r) => r.some((x) => x !== "" && x != null))
+        .map((r) => {
+          const o = {};
+          h.forEach((k, i) => {
+            o[k] = r[i] ?? "";
+          });
+          return o;
+        });
+      return { h, rows };
+    }
+
+    async function handleFile(f) {
+      const buf = await f.arrayBuffer();
+      let sh = [];
+      if (/\.csv$/i.test(f.name) || typeof XLSX === "undefined") {
+        if (!/\.csv$/i.test(f.name)) {
+          toast("Excel parser could not load. Save the file as CSV and upload it again.");
+          return;
+        }
+        sh = [{
+          n: f.name.replace(/\.csv$/i, ""),
+          ...sheetToObjs(parseCSV(new TextDecoder().decode(buf)))
+        }];
+      } else {
+        const wb = XLSX.read(buf, { cellDates: true });
+        sh = wb.SheetNames.map((n) => ({
+          n,
+          ...sheetToObjs(XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: "", raw: true }))
+        }));
+      }
+
+      sh = sh.filter((s) => s.rows.length);
+      if (!sh.length) {
+        toast("No records found in that file.");
+        return;
+      }
+
+      const heads = [...new Set(sh.flatMap((s) => s.h))];
+      const nr = [];
+      sh.forEach((s) => s.rows.forEach((d) => nr.push({ sh: s.n, d })));
+
+      if (!S.rows.length) {
+        S.heads = heads;
+        autoMap();
+        addRows(nr, false);
+        return;
+      }
+
+      heads.forEach((h) => {
+        if (!S.heads.includes(h)) S.heads.push(h);
+      });
+
+      const key = (r) => [g(r, "msn"), pd(g(r, "iss")), g(r, "to")].join("|");
+      const have = new Set(S.rows.map(key));
+      nr.forEach((r) => {
+        r.k = key(r);
+      });
+      const dups = nr.filter((r) => have.has(r.k)).length;
+
+      if (!dups) {
+        addRows(nr, false);
+        return;
+      }
+
+      pend = nr;
+      $("#dupm").textContent =
+        dups +
+        " of " +
+        nr.length +
+        " records already exist (same file number, issued date and person). Append adds only the new ones. Replace removes all current records and loads this file.";
+      $("#dup").showModal();
+    }
+
+    function addRows(nr, rep) {
+      if (rep) S.rows = [];
+      nr.forEach((r) => {
+        S.rows.push({ id: S.nid++, sh: r.sh, d: r.d });
+      });
+      S.sheets = [...new Set(S.rows.map((r) => r.sh))];
+      S.sel = [...S.sheets];
+      S.page = 0;
+      save(false);
+      render();
+      toast(nr.length + " records loaded & auto-saved");
+    }
+
+    function autoMap() {
+      S.map = {};
+      const used = new Set();
+      FIELDS.forEach(([k]) => {
+        const h = S.heads.find((x) => !used.has(x) && GUESS[k].test(x));
+        if (h) {
+          S.map[k] = h;
+          used.add(h);
+        }
+      });
+    }
+
+    $("#fi").onchange = (e) => {
+      if (e.target.files[0]) handleFile(e.target.files[0]);
+      e.target.value = "";
+    };
+
+    $("#dap").onclick = () => {
+      const have = new Set(S.rows.map((r) => [g(r, "msn"), pd(g(r, "iss")), g(r, "to")].join("|")));
+      addRows(pend.filter((r) => !have.has(r.k)), false);
+      $("#dup").close();
+    };
+
+    $("#dre").onclick = () => {
+      $("#dup").close();
+      askConfirm(
+        "Replace existing records?",
+        "Replace ALL existing records with the uploaded file? This cannot be undone.",
+        () => addRows(pend, true)
+      );
+    };
+
+    // Refresh / Apply button logic
+    function refreshAndApply(notify = true) {
+      S.q = $("#q").value;
+      S.ex = $("#ex").checked;
+      S.rv = $("#rv").checked;
+      S.ps = +$("#ps").value || 25;
+      S.page = 0;
+      save(false);
+      render();
+      if (notify) toast("Refreshed & applied all edits, search, and filters");
+    }
+
+    $("#rfTopBtn").onclick = () => refreshAndApply(true);
+    $("#rfSearchBtn").onclick = () => refreshAndApply(true);
+
+    // Save / Update Sheet popup logic
+    function openSaveSheetModal() {
+      const sel = $("#targetSheetSel");
+      const sheets = S.sheets.length ? S.sheets : ["Sheet1"];
+      sel.innerHTML = sheets
+        .map((n) => `<option value="${esc(n)}">${esc(n)} (${S.rows.filter((r) => r.sh === n).length} rows)</option>`)
+        .join("");
+      if (S.sel.length === 1 && sheets.includes(S.sel[0])) sel.value = S.sel[0];
+      $("#newSheetInp").value = "";
+      $("#svDlg").showModal();
+    }
+
+    $("#svSheetBtn").onclick = openSaveSheetModal;
+
+    $("#optSaveNow").onclick = () => {
+      save(true);
+      render();
+      $("#svDlg").close();
+      toast("All sheet data & settings saved");
+    };
+
+    $("#optAddExisting").onclick = () => {
+      const target = $("#targetSheetSel").value || "Sheet1";
+      $("#svDlg").close();
+      openEd(null, target);
+    };
+
+    $("#optCreateSheet").onclick = () => {
+      const rawName = $("#newSheetInp").value.trim();
+      if (!rawName) {
+        toast("Please enter a new sheet name first");
+        $("#newSheetInp").focus();
+        return;
+      }
+      if (!S.sheets.includes(rawName)) S.sheets.push(rawName);
+      if (!S.sel.includes(rawName)) S.sel.push(rawName);
+      save(false);
+      render();
+      $("#svDlg").close();
+      openEd(null, rawName);
+    };
+
+    $("#optUploadAppend").onclick = () => {
+      $("#svDlg").close();
+      $("#fi").click();
+    };
+
+    function vis() {
+      return S.rows.filter((r) => S.sel.includes(r.sh));
+    }
+
+    function filtered() {
+      let a = vis();
+      const q = S.q.trim().toLowerCase();
+      if (q) {
+        a = a.filter((r) =>
+          Object.values(r.d).some((v) => {
+            const t = String(v instanceof Date ? pd(v) : v).toLowerCase();
+            return S.ex ? t === q : t.includes(q);
+          })
+        );
+      }
+      if (S.f !== "all") {
+        a = a.filter((r) => {
+          const s = stat(r).s;
+          if (S.f === "issued") return true;
+          if (S.f === "returned") return s === "returned";
+          return s === "pending";
+        });
+      }
+      if (S.sort) {
+        const { h, dir } = S.sort;
+        a = [...a].sort((x, y) => {
+          let p = x.d[h];
+          let q2 = y.d[h];
+          const dp = pd(p);
+          const dq = pd(q2);
+          if (dp && dq) {
+            p = dp;
+            q2 = dq;
+          } else if (typeof p === "number" && typeof q2 === "number") {
+            // numeric sort
+          } else {
+            p = String(p).toLowerCase();
+            q2 = String(q2).toLowerCase();
+          }
+          return (p > q2 ? 1 : p < q2 ? -1 : 0) * dir;
+        });
+      }
+      return a;
+    }
+
+    function show(v) {
+      return v instanceof Date ? pd(v) : v;
+    }
+
+    function hl(t) {
+      t = esc(show(t));
+      const q = S.q.trim();
+      if (!q || S.ex) return t;
+      const e = esc(q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      try {
+        return t.replace(new RegExp(e, "gi"), (m) => "<mark>" + m + "</mark>");
+      } catch (x) {
+        return t;
+      }
+    }
+
+    function render() {
+      $("#rv").checked = S.rv;
+      $("#q").value = S.q;
+      $("#ps").value = S.ps;
+
+      $("#map").innerHTML = FIELDS.map(
+        ([k, l]) =>
+          `<div><label>${l}</label><select data-k="${k}"><option value="">(not used)</option>${S.heads
+            .map((h) => `<option ${S.map[k] === h ? "selected" : ""}>${esc(h)}</option>`)
+            .join("")}</select></div>`
+      ).join("");
+
+      document.querySelectorAll("#map select").forEach((s) => {
+        s.onchange = () => {
+          S.map[s.dataset.k] = s.value;
+          save(false);
+          render();
+        };
+      });
+
+      $("#sheets").innerHTML = S.sheets.length
+        ? '<span class="sub">Sheets:</span>' +
+          S.sheets
+            .map(
+              (n) =>
+                `<button type="button" class="pill ${S.sel.includes(n) ? "on" : ""}" data-n="${esc(n)}">${esc(n)} (${
+                  S.rows.filter((r) => r.sh === n).length
+                })</button>`
+            )
+            .join("")
+        : '<span class="sub">Upload a workbook or add records to begin. Your records stay in this browser.</span>';
+
+      document.querySelectorAll("#sheets .pill").forEach((b) => {
+        b.onclick = () => {
+          const n = b.dataset.n;
+          S.sel = S.sel.includes(n) ? S.sel.filter((x) => x !== n) : [...S.sel, n];
+          S.page = 0;
+          save(false);
+          render();
+        };
+      });
+
+      const v = vis();
+      const c = { returned: 0, pending: 0 };
+      v.forEach((r) => {
+        const s = stat(r).s;
+        if (c[s] !== undefined) c[s]++;
+      });
+
+      $("#kpis").innerHTML = [
+        ["Total records", v.length, "var(--ac)"],
+        ["Total issued", v.length, "var(--in)"],
+        ["Total returned", c.returned, "var(--ok)"],
+        ["Total pending", c.pending, "var(--wa)"]
+      ]
+        .map(
+          ([l, n, col]) =>
+            `<div class="k" style="--c:${col}"><b>${n}</b><span>${l}</span></div>`
+        )
+        .join("");
+
+      draw(c);
+
+      $("#chips").innerHTML = ["all", "issued", "returned", "pending"]
+        .map(
+          (f) =>
+            `<button type="button" class="pill ${S.f === f ? "on" : ""}" data-f="${f}">${
+              f[0].toUpperCase() + f.slice(1)
+            }</button>`
+        )
+        .join("");
+
+      document.querySelectorAll("#chips .pill").forEach((b) => {
+        b.onclick = () => {
+          S.f = b.dataset.f;
+          S.page = 0;
+          render();
+        };
+      });
+
+      const a = filtered();
+      const pages = Math.max(1, Math.ceil(a.length / S.ps));
+      if (S.page >= pages) S.page = pages - 1;
+      const sl = a.slice(S.page * S.ps, S.page * S.ps + S.ps);
+      const cols = S.heads.filter((h) => v.some((r) => r.d[h] !== "" && r.d[h] != null));
+
+      $("#tb").innerHTML =
+        a.length || S.rows.length
+          ? `<thead><tr><th>#</th>${cols
+              .map(
+                (h) =>
+                  `<th data-h="${esc(h)}">${esc(h)}${
+                    S.sort && S.sort.h === h ? (S.sort.dir > 0 ? " ▲" : " ▼") : ""
+                  }</th>`
+              )
+              .join("")}<th>Status</th><th>Actions</th></tr></thead><tbody>${sl
+              .map((r, i) => {
+                const s = stat(r);
+                const cl = s.s === "returned" ? ["t-ok", "Returned"] : ["t-pe", "Pending"];
+                return `<tr><td>${S.page * S.ps + i + 1}</td>${cols
+                  .map((h) => `<td>${hl(r.d[h])}</td>`)
+                  .join("")}<td><span class="tag ${cl[0]}">${cl[1]}</span></td><td class="row"><button type="button" class="b-sm b-rep" data-e="${
+                  r.id
+                }">Edit</button><button type="button" class="b-sm b-del" data-x="${r.id}">Delete</button></td></tr>`;
+              })
+              .join("")}</tbody>`
+          : '<tbody><tr><td>No records yet. Upload a file or click "Add record" to start.</td></tr></tbody>';
+
+      document.querySelectorAll("#tb th[data-h]").forEach((t) => {
+        t.onclick = () => {
+          const h = t.dataset.h;
+          S.sort = S.sort && S.sort.h === h ? { h, dir: -S.sort.dir } : { h, dir: 1 };
+          render();
+        };
+      });
+
+      document.querySelectorAll("[data-e]").forEach((b) => {
+        b.onclick = () => openEd(+b.dataset.e);
+      });
+
+      document.querySelectorAll("[data-x]").forEach((b) => {
+        b.onclick = () => {
+          const delId = +b.dataset.x;
+          askConfirm("Delete record?", "Delete this record permanently?", () => {
+            S.rows = S.rows.filter((r) => r.id !== delId);
+            S.sheets = [...new Set(S.rows.map((r) => r.sh))];
+            S.sel = S.sel.filter((n) => S.sheets.includes(n));
+            save(false);
+            render();
+            toast("Record deleted & auto-saved");
+          });
+        };
+      });
+
+      $("#info").textContent = a.length + " of " + v.length + " records shown";
+      $("#pg").textContent = "Page " + (S.page + 1) + " / " + pages;
+      document.documentElement.dataset.theme = S.theme || "";
+    }
+
+    function draw(c) {
+      if (typeof Chart === "undefined") return;
+      const data = [c.returned, c.pending];
+      if (chart) {
+        chart.data.datasets[0].data = data;
+        chart.update();
+        return;
+      }
+      chart = new Chart($("#ch"), {
+        type: "doughnut",
+        data: {
+          labels: ["Returned", "Pending"],
+          datasets: [{ data, backgroundColor: ["#1f9d63", "#e0a030"] }]
+        },
+        options: {
+          plugins: { legend: { position: "right" } },
+          maintainAspectRatio: false
+        }
+      });
+    }
+
+    function openEd(id, presetSheet = null) {
+      editId = id;
+      const r = id ? S.rows.find((x) => x.id === id) : null;
+      $("#edt").textContent = id ? "Edit record" : "Add new record";
+      const sh = r ? r.sh : presetSheet || S.sel[0] || "Sheet1";
+      const headList = S.heads.length ? S.heads : FIELDS.map((f) => f[1]);
+      $("#edf").innerHTML =
+        `<div><label>Sheet</label><input id="e_sh" list="shl" value="${esc(sh)}"><datalist id="shl">${S.sheets
+          .map((n) => `<option>${esc(n)}</option>`)
+          .join("")}</datalist></div>` +
+        headList
+          .map(
+            (h) =>
+              `<div><label>${esc(h)}</label><input data-h="${esc(h)}" value="${esc(
+                r ? show(r.d[h]) : ""
+              )}" ${[S.map.iss, S.map.ret].includes(h) ? 'placeholder="YYYY-MM-DD"' : ""} /></div>`
+          )
+          .join("");
+      $("#ed").showModal();
+    }
+
+    $("#add").onclick = () => openEd(null);
+
+    $("#sv").onclick = () => {
+      const d = {};
+      document.querySelectorAll("#edf [data-h]").forEach((i) => {
+        d[i.dataset.h] = i.value;
+      });
+      const sh = $("#e_sh").value.trim() || "Sheet1";
+      if (!S.heads.length) {
+        S.heads = Object.keys(d);
+        autoMap();
+      }
+      if (editId) {
+        const r = S.rows.find((x) => x.id === editId);
+        r.sh = sh;
+        r.d = d;
+      } else {
+        S.rows.push({ id: S.nid++, sh, d });
+      }
+      S.sheets = [...new Set(S.rows.map((r) => r.sh))];
+      if (!S.sel.includes(sh)) S.sel.push(sh);
+      save(false);
+      render();
+      $("#ed").close();
+      toast("Record saved & auto-saved");
+    };
+
+    async function dl(data, name) {
+      try {
+        let d = null;
+        try {
+          d = window.claude && claude.use ? await claude.use("downloads") : null;
+        } catch (e) {}
+        if (d) {
+          await d.save({ filename: name, data });
+          toast("Saved " + name);
+          return;
+        }
+        const bl = data instanceof Blob ? data : new Blob([data]);
+        const u = URL.createObjectURL(bl);
+        const el = document.createElement("a");
+        el.href = u;
+        el.download = name;
+        document.body.append(el);
+        el.click();
+        el.remove();
+        setTimeout(() => URL.revokeObjectURL(u), 3000);
+        toast("Downloaded " + name);
+      } catch (e) {
+        toast(e && e.code === "declined" ? "Download cancelled" : "Could not save the file");
+      }
+    }
+
+    async function mkPDF(title, secs, name) {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        toast("PDF library could not load. Check your internet connection.");
+        return;
+      }
+      const doc = new window.jspdf.jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+      const W = doc.internal.pageSize.getWidth();
+      doc.setFillColor(15, 42, 63);
+      doc.rect(0, 0, W, 52, "F");
+      doc.setTextColor(255);
+      doc.setFontSize(15);
+      doc.text(title, 30, 32);
+      let y = 72;
+
+      secs.forEach((sc) => {
+        if (y > 490) {
+          doc.addPage();
+          y = 40;
+        }
+        doc.setTextColor(20);
+        doc.setFontSize(12);
+        doc.text(sc.title, 30, y);
+        doc.autoTable({
+          startY: y + 6,
+          head: [sc.head],
+          body: sc.rows.length ? sc.rows : [["No records."]],
+          theme: "grid",
+          styles: { fontSize: 8, cellPadding: 3 },
+          headStyles: { fillColor: [15, 42, 63] },
+          margin: { left: 30, right: 30 }
+        });
+        y = doc.lastAutoTable.finalY + 26;
+      });
+
+      await dl(doc.output("blob"), name);
+    }
+
+    function toCSV(rows) {
+      const q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+      return rows.map((r) => r.map(q).join(",")).join("\n");
+    }
+
+    function objsFor(a) {
+      return a.map((r) => {
+        const o = {};
+        S.heads.forEach((h) => {
+          o[h] = show(r.d[h]);
+        });
+        o.Status = stat(r).s;
+        return o;
+      });
+    }
+
+    $("#xl").onclick = () => {
+      if (typeof XLSX === "undefined") return $("#csv").click();
+      const wb = XLSX.utils.book_new();
+      S.sel.forEach((n) => {
+        XLSX.utils.book_append_sheet(
+          wb,
+          XLSX.utils.json_to_sheet(objsFor(filtered().filter((r) => r.sh === n))),
+          n.slice(0, 31)
+        );
+      });
+      dl(new Blob([XLSX.write(wb, { bookType: "xlsx", type: "array" })]), "file-register.xlsx");
+    };
+
+    $("#csv").onclick = () => {
+      const a = filtered();
+      dl(
+        new Blob(
+          [toCSV([[...S.heads, "Status"], ...a.map((r) => [...S.heads.map((h) => show(r.d[h])), stat(r).s])])],
+          { type: "text/csv" }
+        ),
+        "file-register.csv"
+      );
+    };
+
+    $("#pdf").onclick = () => {
+      const a = filtered();
+      const cols = S.heads.filter((h) => a.some((r) => r.d[h] !== "" && r.d[h] != null));
+      if (!a.length) return toast("No records to export");
+      mkPDF(
+        "File register",
+        [{
+          title: "Records (" + a.length + ")",
+          head: [...cols, "Status"],
+          rows: a.map((r) => [...cols.map((h) => String(show(r.d[h]) ?? "")), stat(r).s === "returned" ? "Returned" : "Pending"])
+        }],
+        "file-register.pdf"
+      );
+    };
+
+    $("#bk").onclick = () =>
+      dl(new Blob([JSON.stringify(S)], { type: "application/json" }), "file-register-backup.json");
+
+    $("#rs").onclick = () => $("#ri").click();
+
+    $("#ri").onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        const j = JSON.parse(await f.text());
+        if (!j.rows) throw new Error("Invalid backup");
+        askConfirm("Restore backup?", "Restore this backup? Current data will be replaced.", () => {
+          S = { ...S, ...j };
+          delete S.th;
+          save(false);
+          render();
+          toast("Backup restored & auto-saved");
+        });
+      } catch (x) {
+        toast("That file is not a valid backup");
+      }
+      e.target.value = "";
+    };
+
+    $("#clr").onclick = () => {
+      askConfirm(
+        "Clear all data?",
+        "Delete ALL records and settings from this browser? Export a backup first if unsure.",
+        () => {
+          localStorage.removeItem("sx5");
+          S = {
+            ...S,
+            rows: [],
+            heads: [],
+            map: {},
+            sheets: [],
+            sel: [],
+            saved: []
+          };
+          updateAutoSaveLabel("Cleared");
+          render();
+          toast("All data cleared");
+        }
+      );
+    };
+
+    $("#theme").onclick = () => {
+      const dark =
+        document.documentElement.dataset.theme === "dark" ||
+        (!S.theme && matchMedia("(prefers-color-scheme:dark)").matches);
+      S.theme = dark ? "light" : "dark";
+      save(false);
+      render();
+    };
+
+    $("#q").oninput = (e) => {
+      S.q = e.target.value;
+      S.page = 0;
+      render();
+      $("#q").focus();
+    };
+
+    $("#q").onkeydown = (e) => {
+      if (e.key === "Enter") refreshAndApply(true);
+    };
+
+    $("#ex").onchange = (e) => {
+      S.ex = e.target.checked;
+      render();
+    };
+
+    $("#rv").onchange = (e) => {
+      S.rv = e.target.checked;
+      save(false);
+      render();
+    };
+
+    $("#ps").onchange = (e) => {
+      S.ps = +e.target.value;
+      S.page = 0;
+      render();
+    };
+
+    $("#pv").onclick = () => {
+      S.page = Math.max(0, S.page - 1);
+      render();
+    };
+
+    $("#nx").onclick = () => {
+      S.page++;
+      render();
+    };
+
+    /* Reports: Selected Date vs. All Files */
+    function openGen() {
+      if (!vis().length) return toast("Upload or add records first");
+      $("#rd").value = iso(new Date());
+      $("#pk").showModal();
+    }
+
+    $("#gen").onclick = openGen;
+
+    $("#m1").onclick = () => {
+      mode = 1;
+      $("#m1").classList.add("on");
+      $("#m2").classList.remove("on");
+      $("#rd").disabled = false;
+    };
+
+    $("#m2").onclick = () => {
+      mode = 2;
+      $("#m2").classList.add("on");
+      $("#m1").classList.remove("on");
+      $("#rd").disabled = true;
+    };
+
+    const HD = ["Sr no.", "File no.", "Person name", "Issued date", "Return date", "File details", "Status"];
+
+    function secOf(title, list, asOf) {
+      return {
+        title: title + " (" + list.length + ")",
+        head: HD,
+        rows: list.map((r) => {
+          const s = stat(r, asOf);
+          const det = ["d1", "d2", "d3", "rcv"]
+            .map((k) => g(r, k))
+            .filter((x) => x !== "" && x != null)
+            .map(show)
+            .join(" · ");
+          return [
+            String(g(r, "sr") ?? ""),
+            String(g(r, "msn") ?? ""),
+            String(g(r, "to") ?? ""),
+            s.i || "",
+            s.t || "",
+            det,
+            s.s === "returned" ? "Returned" : "Pending"
+          ];
+        })
+      };
+    }
+
+    function secHtml(s, cls) {
+      return `<h3 style="margin:14px 0 6px">${esc(s.title)}</h3><div class="tw"><table class="${
+        cls || ""
+      }"><thead><tr>${s.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${
+        s.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("") ||
+        '<tr><td colspan="7">No records.</td></tr>'
+      }</tbody></table></div>`;
+    }
+
+    function build() {
+      const v = vis();
+      let rep;
+      if (mode === 1) {
+        const d = $("#rd").value || iso(new Date());
+        const st = v.map((r) => ({ r, s: stat(r, d) }));
+        const I = st.filter((x) => x.s.i === d).map((x) => x.r);
+        const Rt = st.filter((x) => x.s.t === d).map((x) => x.r);
+        const P = st.filter((x) => x.s.s === "pending").map((x) => x.r);
+        rep = {
+          title: "File Report – Selected Date (" + d + ")",
+          sub: "Report date: " + d + " · Sheets: " + S.sel.join(", "),
+          fn: "report-" + d,
+          labels: ["Issued", "Returned", "Pending"],
+          data: [I.length, Rt.length, P.length],
+          secs: [
+            {
+              title: "Summary (" + d + ")",
+              head: ["Measure", "Files"],
+              rows: [
+                ["Issued on " + d, I.length],
+                ["Returned on " + d, Rt.length],
+                ["Pending as of " + d, P.length]
+              ]
+            },
+            secOf("Issued files on " + d, I, d),
+            secOf("Returned files on " + d, Rt, d),
+            secOf("Pending files as of " + d, P, d)
+          ]
+        };
+      } else {
+        const d = iso(new Date());
+        const per = S.sel.map((n) => {
+          const a = v.filter((r) => r.sh === n);
+          let ret = 0;
+          a.forEach((r) => {
+            if (stat(r).s === "returned") ret++;
+          });
+          return { n, a, t: a.length, r: ret, p: a.length - ret };
+        });
+        const T = per.reduce(
+          (x, y) => ({ t: x.t + y.t, r: x.r + y.r, p: x.p + y.p }),
+          { t: 0, r: 0, p: 0 }
+        );
+        rep = {
+          title: "File Report – All Files",
+          sub: "Generated: " + d + " · Sheets: " + S.sel.join(", "),
+          fn: "report-all-" + d,
+          labels: ["Returned", "Pending"],
+          data: [T.r, T.p],
+          secs: [
+            {
+              title: "Summary (All Files)",
+              head: ["Sheet", "Total files", "Returned", "Pending"],
+              rows: [...per.map((p) => [p.n, p.t, p.r, p.p]), ["All selected sheets", T.t, T.r, T.p]]
+            },
+            ...per.map((p) => secOf("Sheet: " + p.n, p.a, null))
+          ]
+        };
+      }
+      return rep;
+    }
+
+    function showRep(rep) {
+      lastRep = rep;
+      $("#rb").innerHTML =
+        `<div class="ban"><h2>${esc(rep.title)}</h2><div>${esc(rep.sub)}</div></div>` +
+        secHtml(rep.secs[0], "cmp") +
+        '<div style="height:200px;margin-top:10px"><canvas id="rc"></canvas></div>' +
+        rep.secs.slice(1).map((x) => secHtml(x)).join("");
+
+      if (typeof Chart !== "undefined") {
+        if (rch) {
+          rch.destroy();
+          rch = null;
+        }
+        rch = new Chart($("#rc"), {
+          type: "bar",
+          data: {
+            labels: rep.labels,
+            datasets: [{
+              label: "Files",
+              data: rep.data,
+              backgroundColor: ["#2b7fb8", "#1f9d63", "#e0a030"].slice(rep.labels.length === 2 ? 1 : 0)
+            }]
+          },
+          options: {
+            plugins: { legend: { display: false } },
+            maintainAspectRatio: false,
+            animation: false
+          }
+        });
+      }
+    }
+
+    $("#go").onclick = () => {
+      $("#pk").close();
+      showRep(build());
+      listSaved();
+      $("#rep").showModal();
+    };
+
+    // Post-generation report buttons
+    $("#rp").onclick = () => {
+      if (!lastRep) return toast("Generate a report first");
+      mkPDF(lastRep.title + " (" + lastRep.sub + ")", lastRep.secs, lastRep.fn + ".pdf");
+    };
+
+    $("#rpr").onclick = () => {
+      if (!lastRep) return toast("Generate a report first");
+      window.print();
+    };
+
+    $("#rx").onclick = () => {
+      if (!lastRep) return toast("Generate a report first");
+      if (typeof XLSX === "undefined") {
+        dl(
+          new Blob([toCSV(lastRep.secs.flatMap((x) => [[x.title], x.head, ...x.rows, []]))], { type: "text/csv" }),
+          lastRep.fn + ".csv"
+        );
+        return;
+      }
+      const wb = XLSX.utils.book_new();
+      lastRep.secs.forEach((x, i) => {
+        const sheetTitle = ((i + 1) + " " + x.title.replace(/[\[\]:*?\/\\]/g, "")).slice(0, 31);
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([x.head, ...x.rows]), sheetTitle);
+      });
+      dl(new Blob([XLSX.write(wb, { bookType: "xlsx", type: "array" })]), lastRep.fn + ".xlsx");
+    };
+
+    $("#rsv").onclick = () => {
+      if (!lastRep) return toast("Generate a report first");
+      S.saved.unshift(lastRep);
+      S.saved = S.saved.slice(0, 15);
+      save(false);
+      listSaved();
+      toast("Report saved to Saved Reports");
+    };
+
+    $("#rn").onclick = () => {
+      $("#rep").close();
+      openGen();
+    };
+
+    $("#rcl").onclick = () => {
+      $("#rep").close();
+    };
+
+    function listSaved() {
+      $("#sr").innerHTML = S.saved.length
+        ? S.saved
+            .map(
+              (s, i) =>
+                `<div class="saved-item"><span><b>${esc(s.title)}</b> · ${esc(
+                  s.sub
+                )}</span><span class="row"><button type="button" class="b-sm b-gh" data-v="${i}">View</button><button type="button" class="b-sm b-del" data-z="${i}">Remove</button></span></div>`
+            )
+            .join("")
+        : '<div style="margin-top:6px">No saved reports yet.</div>';
+
+      document.querySelectorAll("[data-v]").forEach((b) => {
+        b.onclick = () => showRep(S.saved[+b.dataset.v]);
+      });
+
+      document.querySelectorAll("[data-z]").forEach((b) => {
+        b.onclick = () => {
+          const idx = +b.dataset.z;
+          askConfirm("Remove saved report?", "Remove this saved report from history?", () => {
+            S.saved.splice(idx, 1);
+            save(false);
+            listSaved();
+            toast("Saved report removed");
+          });
+        };
+      });
+    }
+
+    // Initialize application state on load
+    load();
+    S.saved = (S.saved || []).filter((x) => x && x.secs);
+    updateAutoSaveLabel("Auto-saved");
+    render();
+    listSaved();
+  </script>
+</body>
+</html>
